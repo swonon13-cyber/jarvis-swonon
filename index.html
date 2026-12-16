@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03121f">
+<title>JARVIS — Swonon's AI Assistant</title>
+<meta name="description" content="Voice AI assistant in Bangla and English. Talk, ask, set reminders, take notes, search and open apps.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#03121f;--panel:rgba(8,38,58,.72);--line:rgba(64,224,255,.35);--cyan:#40e0ff;--cyan2:#7df3ff;--text:#e8fbff;--muted:#8fc7d8;--amber:#ffb347}
+html,body{height:100%}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Noto Sans Bengali",sans-serif;background:radial-gradient(1000px 600px at 50% -10%,#0a3a56 0%,var(--bg) 60%);color:var(--text);display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(3,18,31,.6);backdrop-filter:blur(8px);z-index:5}
+.logo{font-weight:800;letter-spacing:.35em;font-size:20px;color:var(--cyan2);text-shadow:0 0 18px rgba(64,224,255,.8)}
+.logo small{display:block;letter-spacing:.12em;font-size:10px;color:var(--muted);font-weight:600;margin-top:2px}
+.spacer{flex:1}
+select,button{font:inherit}
+select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;outline:none}
+.iconbtn{background:var(--panel);color:var(--cyan2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+.iconbtn:hover{border-color:var(--cyan)}
+main{flex:1;display:flex;flex-direction:column;align-items:center;min-height:0;width:100%;max-width:860px;margin:0 auto;padding:10px 14px 0}
+/* Orb */
+.orbwrap{position:relative;width:190px;height:190px;flex:none;margin:8px 0 2px}
+.ring{position:absolute;inset:0;border-radius:50%;border:2px dashed rgba(64,224,255,.45);animation:spin 24s linear infinite}
+.ring.r2{inset:16px;border-style:solid;border-color:rgba(64,224,255,.18);border-top-color:var(--cyan);animation:spinr 7s linear infinite}
+.ring.r3{inset:34px;border:1px solid rgba(125,243,255,.35);animation:spin 14s linear infinite}
+.orb{position:absolute;inset:52px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#d9fbff 0%,#54dcff 34%,#0b7ea8 68%,#04344d 100%);box-shadow:0 0 42px rgba(64,224,255,.75),inset 0 0 26px rgba(255,255,255,.45);animation:breathe 3.2s ease-in-out infinite;transition:box-shadow .25s}
+body.listening .orb{box-shadow:0 0 70px rgba(64,224,255,1),inset 0 0 34px rgba(255,255,255,.7);animation:pulse .8s ease-in-out infinite}
+body.speaking .orb{animation:pulse .45s ease-in-out infinite}
+body.thinking .ring.r2{animation-duration:1.2s}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinr{to{transform:rotate(-360deg)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.13)}}
+#status{color:var(--cyan2);font-size:14px;min-height:20px;text-align:center;letter-spacing:.04em}
+#clock{color:var(--muted);font-size:12px;text-align:center;margin-bottom:6px}
+/* Chat */
+#chat{flex:1;min-height:0;width:100%;overflow-y:auto;padding:8px 2px 14px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}
+.msg{max-width:84%;padding:11px 14px;border-radius:16px;line-height:1.55;font-size:15.5px;white-space:pre-wrap;word-break:break-word}
+.msg.me{align-self:flex-end;background:linear-gradient(135deg,#0b6f96,#0a4d6e);border:1px solid rgba(125,243,255,.4);border-bottom-right-radius:4px}
+.msg.jarvis{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg .who{display:block;font-size:10.5px;letter-spacing:.18em;color:var(--cyan);margin-bottom:4px;font-weight:700}
+.msg.me .who{color:#bdefff}
+.msg a{color:var(--cyan2)}
+.card{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:min(480px,92%)}
+.card h3{font-size:13px;letter-spacing:.14em;color:var(--cyan2);margin-bottom:8px}
+.card li{margin:6px 0 6px 18px;line-height:1.5;font-size:14.5px}
+.card .del{float:right;background:none;border:none;color:var(--amber);cursor:pointer;font-size:15px}
+/* Chips + input */
+#chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:6px 0 10px;width:100%}
+.chip{background:rgba(8,38,58,.8);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer}
+.chip:hover{border-color:var(--cyan);color:var(--cyan2)}
+#bar{display:flex;gap:10px;align-items:center;width:100%;padding:0 0 calc(14px + env(safe-area-inset-bottom))}
+#text{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:999px;color:var(--text);padding:14px 18px;font-size:16px;outline:none;min-width:0}
+#text:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(64,224,255,.15)}
+#mic{width:58px;height:58px;flex:none;border-radius:50%;border:2px solid var(--cyan);background:radial-gradient(circle at 40% 35%,#1d7ea6,#06344d);color:#fff;font-size:24px;cursor:pointer;box-shadow:0 0 22px rgba(64,224,255,.55)}
+body.listening #mic{background:radial-gradient(circle at 40% 35%,#ff8a5c,#a63c0b);border-color:var(--amber);animation:pulse .8s infinite}
+#send{width:50px;height:50px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--cyan2);font-size:20px;cursor:pointer}
+/* Settings modal */
+#modal{position:fixed;inset:0;background:rgba(0,6,12,.72);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#modal.open{display:flex}
+.sheet{background:#062338;border:1px solid var(--line);border-radius:18px;padding:22px;width:min(480px,100%);max-height:88vh;overflow:auto}
+.sheet h2{color:var(--cyan2);letter-spacing:.15em;font-size:17px;margin-bottom:14px}
+.sheet label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+.sheet input[type=text],.sheet input[type=password]{width:100%;background:#031a2b;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px 12px;outline:none}
+.sheet .row{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14.5px}
+.sheet p{font-size:13px;color:var(--muted);line-height:1.6;margin-top:10px}
+.sheet .actions{display:flex;gap:10px;margin-top:20px}
+.btn{flex:1;padding:12px;border-radius:11px;border:1px solid var(--cyan);background:#0b5d80;color:#fff;cursor:pointer;font-weight:700}
+.btn.ghost{background:none;color:var(--cyan2)}
+@media(max-width:560px){.orbwrap{width:148px;height:148px}.orb{inset:42px}.ring.r2{inset:13px}.ring.r3{inset:27px}.logo{font-size:17px}.msg{max-width:92%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">J.A.R.V.I.S<small>SWONON'S AI ASSISTANT</small></div>
+  <div class="spacer"></div>
+  <select id="lang" title="Voice language">
+    <option value="bn-BD">বাংলা</option>
+    <option value="en-US">English</option>
+  </select>
+  <button class="iconbtn" id="settingsBtn" title="Settings">⚙</button>
+</header>
+<main>
+  <div class="orbwrap" aria-hidden="true"><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="orb"></div></div>
+  <div id="status">Tap the mic and speak — or type below</div>
+  <div id="clock"></div>
+  <section id="chat" aria-live="polite"></section>
+  <div id="chips">
+    <button class="chip" data-cmd="এখন কয়টা বাজে?">🕐 এখন কয়টা বাজে?</button>
+    <button class="chip" data-cmd="আজকের তারিখ বলো">📅 আজকের তারিখ</button>
+    <button class="chip" data-cmd="১০ মিনিট পর আমাকে পানি খেতে মনে করিয়ে দাও">⏰ Reminder</button>
+    <button class="chip" data-cmd="নোট নাও: কাল BCS পড়তে হবে">📝 Note</button>
+    <button class="chip" data-cmd="YouTube খোলো">▶ YouTube</button>
+    <button class="chip" data-cmd="Facebook খোলো">📘 Facebook</button>
+    <button class="chip" data-cmd="আমার নোটগুলো দেখাও">🗒 আমার নোট</button>
+    <button class="chip" data-cmd="তুমি কী কী করতে পারো?">❓ Help</button>
+  </div>
+  <div id="bar">
+    <button id="mic" title="Speak">🎤</button>
+    <input id="text" type="text" placeholder="বলুন বা লিখুন… / Speak or type…" autocomplete="off">
+    <button id="send" title="Send">➤</button>
+  </div>
+</main>
+<div id="modal" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>⚙ SETTINGS</h2>
+    <label for="name">Your name (Jarvis will call you this)</label>
+    <input type="text" id="name" placeholder="Swonon">
+    <label for="apikey">Gemini API key — optional, for real AI answers</label>
+    <input type="password" id="apikey" placeholder="Paste key (stored only on this device)">
+    <p>Without a key, Jarvis answers built-in commands (time, date, reminder, note, search, open apps, calculation). With a free key from Google AI Studio, he can also chat and answer general questions. The key never leaves this browser except to Google.</p>
+    <div class="row"><input type="checkbox" id="voiceOut" checked><label for="voiceOut" style="margin:0;color:var(--text)">Speak replies aloud (TTS)</label></div>
+    <div class="row"><input type="checkbox" id="wake"><label for="wake" style="margin:0;color:var(--text)">Hands-free: keep listening for “Jarvis…”</label></div>
+    <div class="actions">
+      <button class="btn ghost" id="clearBtn">Clear chat &amp; data</button>
+      <button class="btn" id="saveBtn">Save</button>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const chat=$("chat"),statusEl=$("status"),textEl=$("text");
+const store={get(k,d){try{const v=localStorage.getItem("jarvis_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("jarvis_"+k,JSON.stringify(v))}catch(e){}}};
+let lang=store.get("lang","bn-BD");
+$("lang").value=lang;
+const bn=()=>lang.startsWith("bn");
+const userName=()=>store.get("name","Swonon")||"Swonon";
+/* ---------- clock ---------- */
+function tick(){const d=new Date();$("clock").textContent=d.toLocaleDateString(bn()?"bn-BD":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+" • "+d.toLocaleTimeString(bn()?"bn-BD":"en-US",{hour:"numeric",minute:"2-digit",second:"2-digit"});}
+setInterval(tick,1000);tick();
+/* ---------- chat UI ---------- */
+function addMsg(who,text,save=true){
+  const div=document.createElement("div");div.className="msg "+(who==="me"?"me":"jarvis");
+  const w=document.createElement("span");w.className="who";w.textContent=who==="me"?userName().toUpperCase():"JARVIS";
+  div.appendChild(w);div.appendChild(document.createTextNode(text));
+  chat.appendChild(div);chat.scrollTop=chat.scrollHeight;
+  if(save){const h=store.get("history",[]);h.push({who,text});store.set("history",h.slice(-60));}
+  return div;
+}
+function addCard(title,items,onDelete){
+  const div=document.createElement("div");div.className="card";
+  const h=document.createElement("h3");h.textContent=title;div.appendChild(h);
+  const ul=document.createElement("ul");
+  items.forEach((it,i)=>{const li=document.createElement("li");li.textContent=it;
+    if(onDelete){const b=document.createElement("button");b.className="del";b.textContent="✕";b.title="Delete";b.onclick=()=>{onDelete(i);div.remove();};li.appendChild(b);}
+    ul.appendChild(li);});
+  div.appendChild(ul);chat.appendChild(div);chat.scrollTop=chat.scrollHeight;
+}
+function setStatus(s){statusEl.textContent=s;}
+/* ---------- TTS ---------- */
+let voices=[];
+function loadVoices(){voices=speechSynthesis?speechSynthesis.getVoices():[];}
+if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
+function speak(text){
+  if(!store.get("voiceOut",true)||!("speechSynthesis" in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text.replace(/[*_#`>]/g,""));
+  const isBn=/[\u0980-\u09FF]/.test(text);
+  u.lang=isBn?"bn-BD":"en-US";
+  const v=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith(isBn?"bn":"en"));
+  if(v)u.voice=v;
+  u.rate=0.98;u.pitch=0.85;
+  u.onstart=()=>document.body.classList.add("speaking");
+  u.onend=u.onerror=()=>document.body.classList.remove("speaking");
+  speechSynthesis.speak(u);
+}
+function reply(text){addMsg("jarvis",text);speak(text);setStatus(bn()?"শুনছি… বলুন":"Ready when you are");}
+/* ---------- helpers ---------- */
+const bnDigits=s=>s.replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d));
+const has=(s,...words)=>words.some(w=>s.includes(w));
+function openSite(url,label){reply(bn()?label+" খুলছি, "+userName()+"।":"Opening "+label+", "+userName()+".");window.open(url,"_blank");}
+const SITES=[
+ [/youtube|ইউটিউব/,"https://www.youtube.com","YouTube"],
+ [/facebook|ফেসবুক/,"https://www.facebook.com","Facebook"],
+ [/gmail|জিমেইল|ইমেইল|email/,"https://mail.google.com","Gmail"],
+ [/google|গুগল/,"https://www.google.com","Google"],
+ [/whatsapp|হোয়াটসঅ্যাপ/,"https://web.whatsapp.com","WhatsApp"],
+ [/instagram|ইনস্টাগ্রাম/,"https://www.instagram.com","Instagram"],
+ [/tiktok|টিকটক/,"https://www.tiktok.com","TikTok"],
+ [/netflix/,"https://www.netflix.com","Netflix"],
+ [/bcs|বিসিএস/,"https://bcs-preparation.netlify.app","BCS Preparation"],
+ [/maps|ম্যাপ/,"https://maps.google.com","Google Maps"]
+];
+/* ---------- reminders & notes ---------- */
+let timers={};
+function scheduleReminder(r){
+  const ms=r.at-Date.now();
+  if(ms<=0)return;
+  timers[r.id]=setTimeout(()=>{
+    const msg=(bn()?"⏰ মনে করিয়ে দিচ্ছি, ":"⏰ Reminder, ")+userName()+": "+r.text;
+    reply(msg);
+    if("Notification" in window&&Notification.permission==="granted")new Notification("JARVIS Reminder",{body:r.text});
+    store.set("reminders",store.get("reminders",[]).filter(x=>x.id!==r.id));
+  },Math.min(ms,2147483647));
+}
+store.get("reminders",[]).filter(r=>r.at>Date.now()).forEach(scheduleReminder);
+function setReminder(text,ms){
+  const r={id:Date.now(),text,at:Date.now()+ms};
+  const all=store.get("reminders",[]);all.push(r);store.set("reminders",all);scheduleReminder(r);
+  if("Notification" in window&&Notification.permission==="default")Notification.requestPermission();
+  const when=new Date(r.at).toLocaleTimeString(bn()?"bn-BD":"en-US",{hour:"numeric",minute:"2-digit"});
+  reply(bn()?"ঠিক আছে, "+userName()+"। "+when+"-এ মনে করিয়ে দেব: "+text:"Done, "+userName()+". I'll remind you at "+when+": "+text);
+}
+/* ---------- AI fallback (optional Gemini key) ---------- */
+async function askAI(prompt){
+  const key=store.get("apikey","");
+  if(!key)return null;
+  document.body.classList.add("thinking");setStatus(bn()?"ভাবছি…":"Thinking…");
+  try{
+    const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+encodeURIComponent(key),{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({system_instruction:{parts:[{text:"You are JARVIS, the personal AI assistant of "+userName()+" from Bangladesh. Reply in the same language the user used (Bangla script for Bangla, English for English, Banglish if they write Banglish). Be helpful, warm and brief (2-4 sentences unless asked for detail)."}]},
+      contents:[{role:"user",parts:[{text:prompt}]}]})});
+    const data=await res.json();
+    const t=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts.map(p=>p.text).join("");
+    return t||null;
+  }catch(e){return null;}
+  finally{document.body.classList.remove("thinking");}
+}
+/* ---------- command brain ---------- */
+const JOKES_BN=["কম্পিউটার কেন ঠান্ডা লাগে? কারণ তার অনেক উইন্ডো খোলা থাকে!","প্রোগ্রামার কেন অন্ধকারে কাজ করে? কারণ আলোতে বাগ আসে!","আমি ঘুমাই না, "+userName()+" — আমি শুধু চার্জ নিই, তাও আপনার কথায়!"];
+const JOKES_EN=["Why do programmers prefer dark mode? Because light attracts bugs.","I would tell you a UDP joke, but you might not get it — and I would not know.","My humour module is still in beta, sir."];
+async function handle(raw){
+  const input=raw.trim();if(!input)return;
+  addMsg("me",input);
+  const s=bnDigits(input.toLowerCase());
+  const now=new Date();
+  /* greetings */
+  if(/^(hi|hello|hey|jarvis|হাই|হ্যালো|আসসালামু|সালাম)/.test(s)&&s.length<30){
+    const h=now.getHours();
+    const g=bn()?(h<12?"শুভ সকাল":h<17?"শুভ দুপুর":h<20?"শুভ সন্ধ্যা":"শুভ রাত্রি"):(h<12?"Good morning":h<17?"Good afternoon":"Good evening");
+    return reply(g+", "+userName()+"। "+(bn()?"আমি JARVIS, আপনার সেবায় হাজির। কী করতে পারি?":"JARVIS at your service. What can I do for you?"));
+  }
+  if(has(s,"তুমি কে","who are you","tomar nam","তোমার নাম"))return reply(bn()?"আমি JARVIS — "+userName()+"-এর ব্যক্তিগত AI অ্যাসিস্ট্যান্ট। বাংলা আর English, দুটোতেই কথা বলতে পারি।":"I am JARVIS, "+userName()+"'s personal AI assistant. I speak Bangla and English.");
+  if(has(s,"কেমন আছো","how are you","kemon acho"))return reply(bn()?"সব সিস্টেম ঠিকঠাক, "+userName()+"। আপনি কেমন আছেন?":"All systems nominal, "+userName()+". How are you?");
+  if(has(s,"ধন্যবাদ","thank"))return reply(bn()?"সবসময় আপনার সেবায়, "+userName()+"।":"Always at your service, "+userName()+".");
+  if(has(s,"জোক","joke","হাসাও","funny")){const j=(bn()?JOKES_BN:JOKES_EN);return reply(j[Math.floor(Math.random()*j.length)]);}
+  /* help */
+  if(has(s,"help","কী কী করতে পারো","ki ki korte paro","সাহায্য","কমান্ড","commands")){
+    addCard(bn()?"আমি যা যা পারি":"WHAT I CAN DO",bn()?[
+      "🕐 “এখন কয়টা বাজে?” / “আজকের তারিখ বলো”",
+      "⏰ “১০ মিনিট পর আমাকে পড়তে মনে করিয়ে দাও”",
+      "📝 “নোট নাও: বাজার থেকে ডিম আনতে হবে” — পরে “আমার নোটগুলো দেখাও”",
+      "🔎 “খুঁজো: BCS প্রস্তুতি” / “search: weather Dhaka”",
+      "▶ “YouTube খোলো”, “Facebook খোলো”, Gmail, WhatsApp, BCS app…",
+      "🧮 “হিসাব করো 25*4+10”",
+      "🎤 মাইকে চাপ দিয়ে বাংলায় বা English-এ বলুন",
+      "⚙ Settings-এ Gemini key দিলে সাধারণ প্রশ্নের উত্তরও দেব"
+    ]:[
+      "🕐 “What time is it?” / “What's the date?”",
+      "⏰ “Remind me in 10 minutes to study”",
+      "📝 “Note: buy eggs” — later “show my notes”",
+      "🔎 “Search: BCS preparation”",
+      "▶ “Open YouTube”, “Open Facebook”, Gmail, WhatsApp…",
+      "🧮 “Calculate 25*4+10”",
+      "🎤 Tap the mic and speak Bangla or English",
+      "⚙ Add a Gemini key in Settings for general questions"
+    ]);
+    return reply(bn()?"এই হলো আমার ক্ষমতা, "+userName()+"।":"Here is what I can do, "+userName()+".");
+  }
+  /* time & date */
+  if(has(s,"কয়টা বাজে","কটা বাজে","সময়","time","koyta baje","somoy"))return reply(bn()?"এখন "+now.toLocaleTimeString("bn-BD",{hour:"numeric",minute:"2-digit"})+" বাজে, "+userName()+"।":"It is "+now.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})+", "+userName()+".");
+  if(has(s,"তারিখ","আজকে কী বার","আজ কি বার","date","tarikh","কোন দিন"))return reply(bn()?"আজ "+now.toLocaleDateString("bn-BD",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+"।":"Today is "+now.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+".");
+  /* reminder */
+  const rem=s.match(/(\d+)\s*(মিনিট|minute|min|ঘণ্টা|ঘন্টা|hour|hr|সেকেন্ড|second|sec)/);
+  if(rem&&has(s,"মনে করিয়ে","মনে করিয়ে দাও","remind","reminder","mone koriye","অ্যালার্ম","alarm")){
+    const n=parseInt(rem[1],10);
+    const unit=rem[2];
+    const mult=/ঘণ্টা|ঘন্টা|hour|hr/.test(unit)?3600000:/সেকেন্ড|second|sec/.test(unit)?1000:60000;
+    let task=input.replace(/.*?(মনে করিয়ে দাও|মনে করিয়ে|remind me to|remind me|reminder)/i,"").replace(/^\s*(to|:|-)\s*/,"").trim();
+    if(!task||/^\d/.test(task))task=bn()?"আপনার কাজটা":"your task";
+    return setReminder(task,n*mult);
+  }
+  if(has(s,"রিমাইন্ডারগুলো","আমার রিমাইন্ডার","my reminders","reminder list")){
+    const all=store.get("reminders",[]).filter(r=>r.at>Date.now());
+    if(!all.length)return reply(bn()?"কোনো রিমাইন্ডার সেট করা নেই, "+userName()+"।":"No reminders set, "+userName()+".");
+    addCard("⏰ REMINDERS",all.map(r=>new Date(r.at).toLocaleTimeString(bn()?"bn-BD":"en-US",{hour:"numeric",minute:"2-digit"})+" — "+r.text),
+      i=>{clearTimeout(timers[all[i].id]);store.set("reminders",store.get("reminders",[]).filter(x=>x.id!==all[i].id));});
+    return reply(bn()?"এই রিমাইন্ডারগুলো সেট করা আছে।":"Here are your reminders.");
+  }
+  /* notes */
+  if(has(s,"নোটগুলো দেখাও","আমার নোট","show my notes","my notes","note gula","নোট দেখাও")){
+    const notes=store.get("notes",[]);
+    if(!notes.length)return reply(bn()?"এখনো কোনো নোট নেই। বলুন: “নোট নাও: …”":"No notes yet. Say: “Note: …”");
+    addCard("📝 NOTES",notes.slice(),i=>{const n=store.get("notes",[]);n.splice(i,1);store.set("notes",n);});
+    return reply(bn()?"আপনার "+notes.length+"টি নোট, "+userName()+"।":"Your "+notes.length+" note(s), "+userName()+".");
+  }
+  const noteMatch=input.match(/(?:নোট নাও|নোট করো|লিখে রাখো|মনে রাখো|note down|take a note|note)\s*[:\-]?\s*(.+)/i);
+  if(noteMatch&&has(s,"নোট","note","লিখে রাখো","মনে রাখো")){
+    const notes=store.get("notes",[]);notes.push(noteMatch[1].trim());store.set("notes",notes);
+    return reply(bn()?"নোট করে রাখলাম: "+noteMatch[1].trim():"Noted: "+noteMatch[1].trim());
+  }
+  /* open sites */
+  if(has(s,"খোলো","খুলো","open","chalao","চালাও","যাও")){
+    for(const [re,url,label] of SITES)if(re.test(s))return openSite(url,label);
+  }
+  for(const [re,url,label] of SITES)if(re.test(s)&&s.length<22)return openSite(url,label);
+  /* search */
+  const searchMatch=input.match(/(?:খুঁজো|খুজো|সার্চ করো|search for|search|google করো|গুগল করো)\s*[:\-]?\s*(.+)/i);
+  if(searchMatch){
+    reply(bn()?"খুঁজছি: "+searchMatch[1]:"Searching: "+searchMatch[1]);
+    window.open("https://www.google.com/search?q="+encodeURIComponent(searchMatch[1]),"_blank");
+    return;
+  }
+  if(has(s,"আবহাওয়া","weather")){reply(bn()?"ঢাকার আবহাওয়া খুঁজছি।":"Checking Dhaka weather.");window.open("https://www.google.com/search?q="+encodeURIComponent("weather Dhaka today"),"_blank");return;}
+  if(has(s,"খবর","news","সংবাদ")){reply(bn()?"আজকের খবর খুলছি।":"Opening today's news.");window.open("https://news.google.com","_blank");return;}
+  /* calculator */
+  const calc=s.match(/(?:হিসাব করো|calculate|calc|কত হয়)?\s*([\d\s+\-*/().%]+)/);
+  if(calc&&/[\d]\s*[+\-*/]\s*[\d]/.test(s)){
+    try{
+      const expr=calc[1].trim();
+      if(!/^[\d\s+\-*/().%]+$/.test(expr))throw 0;
+      const val=Function('"use strict";return('+expr+")")();
+      if(typeof val==="number"&&isFinite(val))return reply(expr+" = "+(Math.round(val*10000)/10000));
+    }catch(e){}
+  }
+  /* AI / fallback */
+  const ai=await askAI(input);
+  if(ai)return reply(ai);
+  return reply(bn()?"বুঝতে পারলাম না, "+userName()+"। “তুমি কী কী করতে পারো?” বললে সব কমান্ড দেখাব। সাধারণ প্রশ্নের উত্তরের জন্য ⚙ Settings-এ Gemini key যোগ করুন, অথবা বলুন “খুঁজো: "+input+"”।"
+                   :"I didn't catch that, "+userName()+". Say “help” for commands, add a Gemini key in ⚙ Settings for general questions, or say “search: "+input+"”.");
+}
+/* ---------- speech recognition ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false;
+function startListening(){
+  if(!SR){reply(bn()?"দুঃখিত, এই ব্রাউজারে voice শোনা যায় না। Chrome ব্যবহার করুন, অথবা লিখে পাঠান।":"Sorry, voice input is not supported in this browser. Please use Chrome, or type instead.");return;}
+  if(listening){rec.stop();return;}
+  rec=new SR();rec.lang=lang;rec.interimResults=true;rec.continuous=false;
+  rec.onstart=()=>{listening=true;document.body.classList.add("listening");setStatus(bn()?"🎤 শুনছি… বলুন":"🎤 Listening… speak now");};
+  rec.onresult=e=>{
+    let final="",interim="";
+    for(const r of e.results){if(r.isFinal)final+=r[0].transcript;else interim+=r[0].transcript;}
+    textEl.value=final||interim;
+    if(final){textEl.value="";handle(final);}
+  };
+  rec.onerror=e=>{setStatus(bn()?"শুনতে পাইনি — আবার চেষ্টা করুন":"Didn't hear that — try again");};
+  rec.onend=()=>{listening=false;document.body.classList.remove("listening");
+    if(store.get("wake",false))setTimeout(()=>{if(!listening)startListening();},600);};
+  try{rec.start();}catch(e){}
+}
+$("mic").onclick=()=>{if("speechSynthesis" in window)speechSynthesis.cancel();startListening();};
+$("send").onclick=()=>{const v=textEl.value;textEl.value="";handle(v);};
+textEl.addEventListener("keydown",e=>{if(e.key==="Enter")$("send").click();});
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>handle(c.dataset.cmd));
+$("lang").onchange=e=>{lang=e.target.value;store.set("lang",lang);tick();setStatus(bn()?"বাংলা মোড চালু":"English mode on");};
+/* ---------- settings ---------- */
+const modal=$("modal");
+$("settingsBtn").onclick=()=>{$("name").value=store.get("name","Swonon");$("apikey").value=store.get("apikey","");$("voiceOut").checked=store.get("voiceOut",true);$("wake").checked=store.get("wake",false);modal.classList.add("open");};
+modal.onclick=e=>{if(e.target===modal)modal.classList.remove("open");};
+$("saveBtn").onclick=()=>{store.set("name",$("name").value.trim()||"Swonon");store.set("apikey",$("apikey").value.trim());store.set("voiceOut",$("voiceOut").checked);store.set("wake",$("wake").checked);modal.classList.remove("open");reply(bn()?"সেটিংস সেভ হয়ে গেছে, "+userName()+"।":"Settings saved, "+userName()+".");if($("wake").checked&&!listening)startListening();};
+$("clearBtn").onclick=()=>{["history","notes","reminders"].forEach(k=>store.set(k,[]));chat.innerHTML="";modal.classList.remove("open");reply(bn()?"সব মুছে ফেলেছি। নতুন করে শুরু করা যাক, "+userName()+"।":"All cleared. Fresh start, "+userName()+".");};
+/* ---------- boot ---------- */
+const hist=store.get("history",[]);
+if(hist.length){hist.forEach(h=>addMsg(h.who,h.text,false));setStatus(bn()?"আবার স্বাগতম, "+userName()+"":"Welcome back, "+userName());}
+else reply(bn()?"আসসালামু আলাইকুম, "+userName()+"। আমি JARVIS — আপনার AI অ্যাসিস্ট্যান্ট। মাইকে চাপ দিয়ে বাংলায় বলুন, অথবা নিচে লিখুন। যেমন: “এখন কয়টা বাজে?”"
+               :"Hello, "+userName()+". I am JARVIS, your AI assistant. Tap the mic and speak, or type below. Try: “What time is it?”");
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
